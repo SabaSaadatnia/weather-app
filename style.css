@@ -1,0 +1,50 @@
+/* Define the paper, ink and accent palette. */
+
+:root {
+  font-family: Tahoma, Arial, sans-serif;
+  line-height: 1.55;
+  --ink: #352138;
+  --muted-ink: #5e4156;
+  --paper: #fff3df;
+  --seam: #c39d86;
+  --accent: #8c303d;
+  --focus: #7b3973;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+h1, h2, p { margin: 0; }
+
+body {
+  min-block-size: 100vh;
+  margin: 0;
+  border-block-start: 0.4rem solid var(--ink);
+  background: radial-gradient(ellipse at 19% 0, #f6d4aa, transparent 37rem), var(--paper);
+}
+
+.shell {
+  inline-size: min(100% - clamp(1.25rem, 5vw, 3rem), 69rem);
+  margin-inline: auto;
+}
+
+/* Set the heading spacing and hierarchy. */
+.page-header { padding-block: 1.3rem; }
+
+.page-title h1 {
+  font-size: clamp(1.75rem, 5vw, 3.8rem);
+  line-height: 1.2;
+  font-weight: 900;
+}
+
+.page-title p {
+  margin-block-start: 0.45rem;
+  color: var(--muted-ink);
+  font-size: clamp(0.875rem, 2vw, 1.125rem);
+}
+
+a { color: var(--accent); text-underline-offset: 0.22em; }
+:focus-visible { outline: 0.18rem solid var(--focus); outline-offset: 0.22rem; }
+
+/* Keep the provider link readable in every app state. */
+.site-footer { margin-block-start: 1.5rem; padding-block: 0.8rem 1.6rem; border-block-start: 1px solid var(--seam); font-size: 0.875rem; }
