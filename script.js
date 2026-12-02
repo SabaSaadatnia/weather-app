@@ -3,6 +3,7 @@
 (() => {
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat("fa-IR", { style: "percent" });
 
   // Honor the HTTP status before reading an Open-Meteo JSON response.
   async function requestJson(endpoint, params) {
@@ -46,7 +47,7 @@
       return await requestJson("https://api.open-meteo.com/v1/forecast", {
         latitude,
         longitude,
-        current: "temperature_2m",
+        current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m",
         timezone: "auto",
         temperature_unit: "celsius",
         wind_speed_unit: "kmh",
@@ -61,6 +62,9 @@
     return {
       current: {
         temperature: current.temperature_2m,
+        feelsLike: current.apparent_temperature,
+        humidity: current.relative_humidity_2m,
+        wind: current.wind_speed_10m,
       },
     };
   }
@@ -73,6 +77,11 @@
   // Format metric values independently from DOM rendering.
   function numericText(value, suffix) {
     return Number.isFinite(value) ? `${number.format(value)} ${suffix}` : missingValue;
+  }
+
+  // Keep percentage punctuation and digits in the Persian locale.
+  function percentText(value) {
+    return Number.isFinite(value) ? percent.format(value / 100) : missingValue;
   }
 
   // Build plain text nodes for localized values and untrusted service labels.
@@ -96,6 +105,15 @@
       if (node.childNodes.length) node.append("، ");
       node.append(isolated(part));
     }
+  }
+
+  // Build a semantic label/value pair for a definition list.
+  function metric(label, value, direction) {
+    const group = element("div");
+    const description = element("dd");
+    description.append(isolated(value, direction));
+    group.append(element("dt", label), description);
+    return group;
   }
 
   // Bind a location button without exposing geocoding or forecast logic to the DOM.
@@ -124,6 +142,7 @@
     const currentCard = page.querySelector("#current-card");
     const cityName = page.querySelector("#weather-city");
     const temperature = page.querySelector("#current-temperature");
+    const details = page.querySelector("#current-details");
 
     return {
       // Use native form submission for both Enter and button activation.
@@ -177,6 +196,11 @@
         const { current } = weather;
         setLocationText(cityName, [city.name, city.country]);
         temperature.textContent = numericText(current.temperature, "°C");
+        details.replaceChildren(
+          metric("دمای احساسی", numericText(current.feelsLike, "°C"), "ltr"),
+          metric("رطوبت", percentText(current.humidity)),
+          metric("سرعت باد", numericText(current.wind, "کیلومتر بر ساعت")),
+        );
         currentCard.hidden = false;
       },
 
