@@ -1,6 +1,9 @@
 "use strict";
 
 (() => {
+  const missingValue = "—";
+  const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+
   // Honor the HTTP status before reading an Open-Meteo JSON response.
   async function requestJson(endpoint, params) {
     const url = new URL(endpoint);
@@ -37,7 +40,40 @@
       if (!Array.isArray(data?.results)) throw new Error("Invalid city response");
       return data.results.slice(0, 5).map(toCity).filter(Boolean);
     },
+
+    // Request current readings in metric units for the selected city.
+    async forecast({ latitude, longitude }) {
+      return await requestJson("https://api.open-meteo.com/v1/forecast", {
+        latitude,
+        longitude,
+        current: "temperature_2m",
+        timezone: "auto",
+        temperature_unit: "celsius",
+        wind_speed_unit: "kmh",
+      });
+    },
   };
+
+  // Normalize the readings returned for the selected city.
+  function toWeather(data) {
+    const { current } = data ?? {};
+    if (!current) throw new Error("Incomplete forecast response");
+    return {
+      current: {
+        temperature: current.temperature_2m,
+      },
+    };
+  }
+
+  // Normalize the live forecast before handing it to the controller.
+  async function lookupForecast(city) {
+    return toWeather(await api.forecast(city));
+  }
+
+  // Format metric values independently from DOM rendering.
+  function numericText(value, suffix) {
+    return Number.isFinite(value) ? `${number.format(value)} ${suffix}` : missingValue;
+  }
 
   // Build plain text nodes for localized values and untrusted service labels.
   function element(tag, value) {
@@ -87,6 +123,7 @@
     const matchesList = page.querySelector("#matches-list");
     const currentCard = page.querySelector("#current-card");
     const cityName = page.querySelector("#weather-city");
+    const temperature = page.querySelector("#current-temperature");
 
     return {
       // Use native form submission for both Enter and button activation.
@@ -135,9 +172,11 @@
         currentCard.hidden = true;
       },
 
-      // Show the location associated with the selected coordinates.
-      showWeather(city) {
+      // Render the selected city and its current weather.
+      showWeather(city, weather) {
+        const { current } = weather;
         setLocationText(cityName, [city.name, city.country]);
+        temperature.textContent = numericText(current.temperature, "°C");
         currentCard.hidden = false;
       },
 
@@ -148,8 +187,8 @@
     };
   }
 
-  // Connect city lookups to the page.
-  function startWeatherApp(view, searchCities) {
+  // Coordinate the two requests while keeping their data and DOM behind narrow interfaces.
+  function startWeatherApp(view, searchCities, lookupForecast) {
     let busy = false;
 
     // Keep form and city interactions locked for the whole search or selection.
@@ -158,15 +197,37 @@
       view.setBusy(value);
     }
 
-    // Show the selected location and restore focus after a match button disappears.
-    function selectCity(city) {
-      if (busy) return;
-      view.showWeather(city);
-      view.showMatches([]);
-      view.focusWeather();
+    // Load a forecast within an interaction that already holds the busy state.
+    async function showCity(city) {
+      view.message("در حال دریافت وضعیت هوا…");
+      let result;
+      try {
+        result = await lookupForecast(city);
+      } catch {
+        view.message("دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید.", "error");
+        return false;
+      }
+      view.showWeather(city, result);
+      view.message("");
+      return true;
     }
 
-    // Validate input and look up matching cities.
+    // Start a city selection independently after a multi-result search.
+    async function selectCity(city) {
+      if (busy) return;
+      setBusy(true);
+      view.hideWeather();
+      try {
+        if (await showCity(city)) {
+          view.showMatches([]);
+          view.focusWeather();
+        }
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    // Handle validation, city disambiguation and single-result weather lookup.
     async function search(name) {
       if (busy) return;
       view.showMatches([]);
@@ -184,8 +245,7 @@
         if (cities.length === 0) {
           view.message("شهری با این نام پیدا نشد.", "error");
         } else if (cities.length === 1) {
-          view.showWeather(cities[0]);
-          view.message("");
+          await showCity(cities[0]);
         } else {
           view.showMatches(cities, selectCity);
           view.message("");
@@ -200,5 +260,5 @@
     view.onSearch(search);
   }
 
-  startWeatherApp(makeView(document), api.search);
+  startWeatherApp(makeView(document), api.search, lookupForecast);
 })();
