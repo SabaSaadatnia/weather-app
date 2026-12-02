@@ -6,6 +6,7 @@
   <meta name="description" content="هوای فعلی و پیش‌بینی هفت‌روزهٔ شهرها">
   <title>هوای شهر من</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
   <header class="page-header shell">
@@ -16,6 +17,17 @@
   </header>
 
   <main class="shell">
+    <section class="search-panel" aria-label="جست‌وجوی شهر">
+      <form id="city-form" novalidate>
+        <label for="city-input">نام شهر</label>
+        <div class="search-row">
+          <input id="city-input" name="city" type="text" dir="auto" autocomplete="off"
+                 aria-describedby="status" required placeholder="مثلاً تبریز یا Tabriz">
+          <button id="search-button" type="submit">جست‌وجو</button>
+        </div>
+      </form>
+      <p id="status" class="status" role="status"></p>
+    </section>
   </main>
 
   <footer class="site-footer shell">
