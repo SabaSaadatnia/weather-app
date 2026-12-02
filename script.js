@@ -5,6 +5,25 @@
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat("fa-IR", { style: "percent" });
 
+  const conditions = [
+    { codes: [0], text: "صاف", icon: "☀️" },
+    { codes: [1, 2], text: "کمی ابری", icon: "🌤️" },
+    { codes: [3], text: "ابری", icon: "☁️" },
+    { codes: [45, 48], text: "مه", icon: "🌫️" },
+    { codes: [51, 53, 55, 56, 57], text: "نم‌نم باران", icon: "🌦️" },
+    { codes: [61, 63, 65, 66, 67], text: "باران", icon: "🌧️" },
+    { codes: [71, 73, 75, 77], text: "برف", icon: "❄️" },
+    { codes: [80, 81, 82], text: "رگبار باران", icon: "🌧️" },
+    { codes: [85, 86], text: "رگبار برف", icon: "🌨️" },
+    { codes: [95, 96, 99], text: "رعد و برق", icon: "⛈️" },
+  ];
+
+  // Map the assignment's weather codes to a Persian description and symbol.
+  function conditionFor(code) {
+    return conditions.find((condition) => condition.codes.includes(code))
+      ?? { text: "نامشخص", icon: "❔" };
+  }
+
   // Honor the HTTP status before reading an Open-Meteo JSON response.
   async function requestJson(endpoint, params) {
     const url = new URL(endpoint);
@@ -47,7 +66,7 @@
       return await requestJson("https://api.open-meteo.com/v1/forecast", {
         latitude,
         longitude,
-        current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m",
+        current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
         timezone: "auto",
         temperature_unit: "celsius",
         wind_speed_unit: "kmh",
@@ -65,6 +84,7 @@
         feelsLike: current.apparent_temperature,
         humidity: current.relative_humidity_2m,
         wind: current.wind_speed_10m,
+        code: current.weather_code,
       },
     };
   }
@@ -141,6 +161,8 @@
     const matchesList = page.querySelector("#matches-list");
     const currentCard = page.querySelector("#current-card");
     const cityName = page.querySelector("#weather-city");
+    const icon = page.querySelector("#current-icon");
+    const description = page.querySelector("#current-description");
     const temperature = page.querySelector("#current-temperature");
     const details = page.querySelector("#current-details");
 
@@ -194,7 +216,10 @@
       // Render the selected city and its current weather.
       showWeather(city, weather) {
         const { current } = weather;
+        const condition = conditionFor(current.code);
         setLocationText(cityName, [city.name, city.country]);
+        icon.textContent = condition.icon;
+        description.textContent = condition.text;
         temperature.textContent = numericText(current.temperature, "°C");
         details.replaceChildren(
           metric("دمای احساسی", numericText(current.feelsLike, "°C"), "ltr"),

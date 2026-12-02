@@ -141,11 +141,14 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
   box-shadow: 0 4px 0 #b98771;
   color: var(--ink);
 }
-/* Set the hierarchy of the location, reading and supporting measurements. */
+/* Set the hierarchy of the location, condition, reading and supporting measurements. */
 .current-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .current-summary > div { min-inline-size: 0; }
 .current-label { margin-block-end: 0.2rem; font-size: 0.95rem; font-weight: 700; }
 .current-summary h2 { font-size: clamp(1.45rem, 4vw, 2.3rem); line-height: 1.3; overflow-wrap: anywhere; }
+.condition { display: flex; align-items: center; gap: 0.35rem; }
+.weather-icon { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 1.6rem; line-height: 1.3; }
+.current-summary .condition { margin-block-start: 0.45rem; }
 .current-temperature { font-size: clamp(2rem, 6vw, 4rem); font-weight: 850; line-height: 1.2; white-space: nowrap; }
 
 .current-details {
