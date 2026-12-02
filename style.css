@@ -169,5 +169,48 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 .current-details dt { font-size: 0.875rem; }
 .current-details dd { font-size: clamp(0.875rem, 2vw, 1.125rem); font-weight: 750; }
 
+/* Use consistent styles for all days and emphasize today. */
+.forecast { margin-block-start: 1.5rem; }
+
+.forecast h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-block-end: 0.7rem;
+  font-size: 1.35rem;
+}
+
+.forecast h2::after {
+  flex: 1;
+  block-size: 0.45rem;
+  border-block: 1px solid var(--seam);
+  content: "";
+}
+
+.forecast-list {
+  display: grid;
+  gap: clamp(0.3rem, 1.2vw, 0.7rem);
+}
+
+.forecast-list > li {
+  min-inline-size: 0;
+  padding: 0.55rem clamp(0.25rem, 1vw, 0.65rem);
+  border: 1px solid var(--seam);
+  border-block-start: 4px solid #c197a0;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  box-shadow: 0 2px 0 #e7c9ae;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.forecast-list > li:first-child { border-block-start-color: var(--accent); background: #fff7e6; }
+.forecast-list h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+.forecast-list .condition { display: grid; gap: 0.1rem; margin-block: 0.35rem 0.5rem; font-size: 0.875rem; }
+.forecast-list dt { color: var(--muted-ink); font-size: 0.875rem; }
+.forecast-list dd { font-size: 1rem; font-weight: 800; }
+.forecast-list dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.3rem; }
+.forecast-list dl > div + div { margin-block-start: 0.2rem; }
+
 /* Keep the provider link readable in every app state. */
 .site-footer { margin-block-start: 1.5rem; padding-block: 0.8rem 1.6rem; border-block-start: 1px solid var(--seam); font-size: 0.875rem; }

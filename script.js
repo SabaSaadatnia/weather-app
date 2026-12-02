@@ -1,9 +1,11 @@
 "use strict";
 
 (() => {
+  const dayCount = 7;
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat("fa-IR", { style: "percent" });
+  const weekday = new Intl.DateTimeFormat("fa-IR", { weekday: "long", timeZone: "UTC" });
 
   const conditions = [
     { codes: [0], text: "صاف", icon: "☀️" },
@@ -18,7 +20,7 @@
     { codes: [95, 96, 99], text: "رعد و برق", icon: "⛈️" },
   ];
 
-  // Map the assignment's weather codes to a Persian description and symbol.
+  // Share the assignment's weather code mapping across both weather views.
   function conditionFor(code) {
     return conditions.find((condition) => condition.codes.includes(code))
       ?? { text: "نامشخص", icon: "❔" };
@@ -61,23 +63,30 @@
       return data.results.slice(0, 5).map(toCity).filter(Boolean);
     },
 
-    // Request current readings in metric units for the selected city.
+    // Request metric units and a full week in the selected city's timezone.
     async forecast({ latitude, longitude }) {
       return await requestJson("https://api.open-meteo.com/v1/forecast", {
         latitude,
         longitude,
         current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         timezone: "auto",
+        forecast_days: dayCount,
         temperature_unit: "celsius",
         wind_speed_unit: "kmh",
       });
     },
   };
 
-  // Normalize the readings returned for the selected city.
+  // Convert aligned daily arrays to records and reject structurally incomplete forecasts.
   function toWeather(data) {
-    const { current } = data ?? {};
-    if (!current) throw new Error("Incomplete forecast response");
+    const { current, daily } = data ?? {};
+    const dailyFields = ["time", "weather_code", "temperature_2m_max", "temperature_2m_min",
+      "precipitation_probability_max"];
+    if (!current || !daily
+        || !dailyFields.every((field) => Array.isArray(daily[field]) && daily[field].length === dayCount)) {
+      throw new Error("Incomplete forecast response");
+    }
     return {
       current: {
         temperature: current.temperature_2m,
@@ -86,6 +95,24 @@
         wind: current.wind_speed_10m,
         code: current.weather_code,
       },
+      days: daily.time.map((date, index) => {
+        // Interpret the city’s calendar date without shifting it into the visitor’s timezone.
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          throw new Error("Invalid forecast date");
+        }
+        const utcDate = new Date(`${date}T00:00:00Z`);
+        if (!Number.isFinite(utcDate.getTime()) || utcDate.toISOString().slice(0, 10) !== date) {
+          throw new Error("Invalid forecast date");
+        }
+        return {
+          date,
+          label: index === 0 ? "امروز" : weekday.format(utcDate),
+          code: daily.weather_code[index],
+          high: daily.temperature_2m_max[index],
+          low: daily.temperature_2m_min[index],
+          precipitation: daily.precipitation_probability_max[index],
+        };
+      }),
     };
   }
 
@@ -105,9 +132,10 @@
   }
 
   // Build plain text nodes for localized values and untrusted service labels.
-  function element(tag, value) {
+  function element(tag, value, className) {
     const node = document.createElement(tag);
     if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
     return node;
   }
 
@@ -134,6 +162,30 @@
     description.append(isolated(value, direction));
     group.append(element("dt", label), description);
     return group;
+  }
+
+  // Build one dated daily card from the normalized forecast record.
+  function forecastCard(day) {
+    const card = element("li");
+    const heading = element("h3");
+    const date = element("time", day.label);
+    date.dateTime = day.date;
+    heading.append(date);
+
+    const condition = conditionFor(day.code);
+    const conditionLabel = element("p", undefined, "condition");
+    const icon = element("span", condition.icon, "weather-icon");
+    icon.setAttribute("aria-hidden", "true");
+    conditionLabel.append(icon, element("span", condition.text));
+
+    const details = element("dl");
+    details.append(
+      metric("بیشینه", numericText(day.high, "°C"), "ltr"),
+      metric("کمینه", numericText(day.low, "°C"), "ltr"),
+      metric("بارش", percentText(day.precipitation)),
+    );
+    card.append(heading, conditionLabel, details);
+    return card;
   }
 
   // Bind a location button without exposing geocoding or forecast logic to the DOM.
@@ -165,6 +217,8 @@
     const description = page.querySelector("#current-description");
     const temperature = page.querySelector("#current-temperature");
     const details = page.querySelector("#current-details");
+    const forecast = page.querySelector("#forecast");
+    const forecastList = page.querySelector("#forecast-list");
 
     return {
       // Use native form submission for both Enter and button activation.
@@ -211,11 +265,12 @@
       // Clear the previous city's cards while a valid new lookup runs.
       hideWeather() {
         currentCard.hidden = true;
+        forecast.hidden = true;
       },
 
-      // Render the selected city and its current weather.
+      // Render a city and its complete forecast using the shared condition mapping.
       showWeather(city, weather) {
-        const { current } = weather;
+        const { current, days } = weather;
         const condition = conditionFor(current.code);
         setLocationText(cityName, [city.name, city.country]);
         icon.textContent = condition.icon;
@@ -226,7 +281,9 @@
           metric("رطوبت", percentText(current.humidity)),
           metric("سرعت باد", numericText(current.wind, "کیلومتر بر ساعت")),
         );
+        forecastList.replaceChildren(...days.map(forecastCard));
         currentCard.hidden = false;
+        forecast.hidden = false;
       },
 
       // Restore keyboard context after a selected city button disappears.
