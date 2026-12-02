@@ -16,7 +16,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 h1, h2, p { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
 
 body {
   min-block-size: 100vh;
@@ -113,6 +115,10 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
   background: #fce9e8;
   color: #762131;
 }
+
+.city-matches { margin-block-start: 0.9rem; }
+.city-matches h2 { margin-block-end: 0.4rem; font-size: 1.05rem; }
+.city-matches ul { display: grid; gap: 0.4rem; }
 
 /* Keep the provider link readable in every app state. */
 .site-footer { margin-block-start: 1.5rem; padding-block: 0.8rem 1.6rem; border-block-start: 1px solid var(--seam); font-size: 0.875rem; }
