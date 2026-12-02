@@ -62,6 +62,21 @@
     }
   }
 
+  // Bind a location button without exposing geocoding or forecast logic to the DOM.
+  function cityButton(city, parts, select, disabled) {
+    const item = element("li");
+    const button = element("button");
+    button.type = "button";
+    button.disabled = disabled;
+    setLocationText(button, parts);
+    button.addEventListener("click", () => {
+      // Send the full city record, including its original coordinates.
+      void select(city);
+    });
+    item.append(button);
+    return item;
+  }
+
   // Resolve the fixed markup once and expose the operations used by the controller.
   function makeView(page) {
     const form = page.querySelector("#city-form");
@@ -70,6 +85,8 @@
     const status = page.querySelector("#status");
     const matches = page.querySelector("#matches");
     const matchesList = page.querySelector("#matches-list");
+    const currentCard = page.querySelector("#current-card");
+    const cityName = page.querySelector("#weather-city");
 
     return {
       // Use native form submission for both Enter and button activation.
@@ -90,6 +107,9 @@
       // Prevent repeated activation while an API call is pending.
       setBusy(busy) {
         searchButton.disabled = busy;
+        for (const button of page.querySelectorAll("#matches-list button")) {
+          button.disabled = busy;
+        }
       },
 
       // Highlight missing input and return keyboard focus to the field.
@@ -102,15 +122,28 @@
         }
       },
 
-      // Show each city with its province and country.
-      showMatches(cities) {
-        const rows = cities.map((city) => {
-          const item = element("li");
-          setLocationText(item, [city.name, city.region, city.country]);
-          return item;
-        });
+      // Show a native button for each valid city when selection is required.
+      showMatches(cities, select) {
+        const rows = cities.map((city) =>
+          cityButton(city, [city.name, city.region, city.country], select, searchButton.disabled));
         matchesList.replaceChildren(...rows);
         matches.hidden = rows.length === 0;
+      },
+
+      // Clear the previous city's cards while a valid new lookup runs.
+      hideWeather() {
+        currentCard.hidden = true;
+      },
+
+      // Show the location associated with the selected coordinates.
+      showWeather(city) {
+        setLocationText(cityName, [city.name, city.country]);
+        currentCard.hidden = false;
+      },
+
+      // Restore keyboard context after a selected city button disappears.
+      focusWeather() {
+        cityName.focus();
       },
     };
   }
@@ -119,10 +152,18 @@
   function startWeatherApp(view, searchCities) {
     let busy = false;
 
-    // Keep form locked for the whole search.
+    // Keep form and city interactions locked for the whole search or selection.
     function setBusy(value) {
       busy = value;
       view.setBusy(value);
+    }
+
+    // Show the selected location and restore focus after a match button disappears.
+    function selectCity(city) {
+      if (busy) return;
+      view.showWeather(city);
+      view.showMatches([]);
+      view.focusWeather();
     }
 
     // Validate input and look up matching cities.
@@ -136,13 +177,17 @@
       }
 
       setBusy(true);
+      view.hideWeather();
       view.message("در حال جست‌وجوی شهر…");
       try {
         const cities = await searchCities(name);
         if (cities.length === 0) {
           view.message("شهری با این نام پیدا نشد.", "error");
+        } else if (cities.length === 1) {
+          view.showWeather(cities[0]);
+          view.message("");
         } else {
-          view.showMatches(cities);
+          view.showMatches(cities, selectCity);
           view.message("");
         }
       } catch {
