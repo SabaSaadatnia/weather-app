@@ -121,13 +121,14 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 .city-matches ul { display: grid; gap: 0.4rem; }
 
 /* Use quiet colors for secondary actions and a strong fill for the active unit. */
-.unit-button, .city-matches button {
+.unit-button, .recent-cities button, .city-matches button {
   border-color: #c4a1a7;
   background: #faf0ed;
   color: var(--ink);
 }
 
 .unit-button:hover:not(:disabled),
+.recent-cities button:hover:not(:disabled),
 .city-matches button:hover:not(:disabled) { background: #f0dcd9; }
 
 .city-matches button { inline-size: 100%; text-align: start; overflow-wrap: anywhere; }
@@ -145,6 +146,18 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 .unit-options span { padding-inline: 0.36rem; border-radius: 0.25rem; }
 .unit-button[aria-pressed="false"] .unit-options span:first-child,
 .unit-button[aria-pressed="true"] .unit-options span:last-child { background: var(--accent); color: #fff; }
+
+.recent-cities { margin-block-start: 0.8rem; }
+.recent-cities h2 { margin-block-end: 0.28rem; color: var(--muted-ink); font-size: 0.875rem; }
+.recent-cities ul { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.recent-cities li { min-inline-size: 0; max-inline-size: 100%; }
+
+.recent-cities button {
+  min-block-size: 2.25rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 2rem;
+  overflow-wrap: anywhere;
+}
 
 /* Give the current card a warm sunlit palette or a dark celestial palette. */
 .current-card {

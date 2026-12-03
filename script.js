@@ -4,6 +4,7 @@
   const dayCount = 7;
   const cacheLifetime = 30 * 60 * 1000;
   const minute = 60 * 1000;
+  const recentLimit = 5;
   const unitKey = "weather.unit.v1";
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -158,6 +159,12 @@
       saveUnit(unit) {
         store.write(unitKey, unit);
       },
+
+      // Keep one entry per location with the latest viewed city at the front.
+      remember(cities, city) {
+        const others = cities.filter((previous) => cityKey(previous) !== cityKey(city));
+        return [city, ...others].slice(0, recentLimit);
+      },
     };
   }
 
@@ -288,6 +295,8 @@
     const searchButton = page.querySelector("#search-button");
     const unitButton = page.querySelector("#unit-button");
     const status = page.querySelector("#status");
+    const recent = page.querySelector("#recent");
+    const recentList = page.querySelector("#recent-list");
     const matches = page.querySelector("#matches");
     const matchesList = page.querySelector("#matches-list");
     const currentCard = page.querySelector("#current-card");
@@ -335,7 +344,7 @@
       // Prevent repeated activation while an API call is pending.
       setBusy(busy) {
         searchButton.disabled = busy;
-        for (const button of page.querySelectorAll("#matches-list button")) {
+        for (const button of page.querySelectorAll("#matches-list button, #recent-list button")) {
           button.disabled = busy;
         }
       },
@@ -356,6 +365,17 @@
           cityButton(city, [city.name, city.region, city.country], select, searchButton.disabled));
         matchesList.replaceChildren(...rows);
         matches.hidden = rows.length === 0;
+      },
+
+      // Add a province and country when recent entries share a name.
+      showRecent(cities, select) {
+        const rows = cities.map((city) => {
+          const sharedName = cities.some((other) => other !== city && other.name === city.name);
+          const parts = sharedName ? [city.name, city.region, city.country] : [city.name];
+          return cityButton(city, parts, select, searchButton.disabled);
+        });
+        recentList.replaceChildren(...rows);
+        recent.hidden = rows.length === 0;
       },
 
       // Clear the previous city's cards while a valid new lookup runs.
@@ -395,6 +415,7 @@
     let busy = false;
     let displayed = null;
     let unit = preferences.readUnit();
+    let recentCities = [];
 
     // Keep form and city interactions locked for the whole search or selection.
     function setBusy(value) {
@@ -444,6 +465,8 @@
       displayed = { city, weather: result.weather };
       view.showWeather(city, result.weather, unit);
       reportSource(result);
+      recentCities = preferences.remember(recentCities, city);
+      view.showRecent(recentCities, selectCity);
       return true;
     }
 
@@ -495,6 +518,7 @@
     view.onSearch(search);
     view.onUnitChange(changeUnit);
     view.setUnit(unit);
+    view.showRecent(recentCities, selectCity);
   }
 
   startWeatherApp(makeView(document), api.search, makeForecastLookup(api, storage, Date.now), makePreferences(storage));
