@@ -131,16 +131,50 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 
 .city-matches button { inline-size: 100%; text-align: start; overflow-wrap: anywhere; }
 
-/* Give the selected city and its readings a distinct card. */
+/* Give the current card a warm sunlit palette or a dark celestial palette. */
 .current-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   margin-block-start: 1.25rem;
   padding: clamp(0.95rem, 3.5vw, 1.8rem);
   border: 2px solid var(--ink);
   border-radius: 1rem;
-  background: var(--surface);
+  background: #ffdc9b linear-gradient(115deg, #efad65, #ffdc9b 51%, #ffe9b8);
   box-shadow: 0 4px 0 #b98771;
   color: var(--ink);
 }
+
+.current-card.is-night {
+  background: #32264d linear-gradient(115deg, #513b6b, #32264d 67%);
+  color: #fff2e1;
+}
+
+.current-card::before {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -6.5rem;
+  inset-inline-end: -1.5rem;
+  inline-size: clamp(13rem, 27vw, 21rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, #ffde91 0 0.6rem, transparent 0.63rem 1.5rem);
+  opacity: 0.55;
+  content: "";
+}
+
+.current-card.is-night::before {
+  background:
+    radial-gradient(circle at 30% 48%, #ffe6b4 0 1px, transparent 3px),
+    radial-gradient(circle at 44% 64%, #ffe6b4 0 1px, transparent 2px),
+    radial-gradient(circle at 66% 55%, #ffe6b4 0 2px, transparent 3px),
+    radial-gradient(circle at 74% 80%, #ffe6b4 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 64%, #ffe6b4 0 1px, transparent 2px),
+    radial-gradient(circle at 60% 72%, #ffe6b4 0 1px, transparent 2px);
+}
+
+.current-card.is-night :focus-visible { outline-color: #ffcf76; }
+
 /* Set the hierarchy of the location, condition, reading and supporting measurements. */
 .current-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .current-summary > div { min-inline-size: 0; }
@@ -164,6 +198,11 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
   border-radius: 0.55rem;
   background: rgb(255 249 230 / 54%);
   overflow-wrap: anywhere;
+}
+
+.current-card.is-night .current-details > div {
+  border-color: rgb(255 238 214 / 36%);
+  background: rgb(255 244 229 / 9%);
 }
 
 .current-details dt { font-size: 0.875rem; }

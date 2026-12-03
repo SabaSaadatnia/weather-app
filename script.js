@@ -68,7 +68,7 @@
       return await requestJson("https://api.open-meteo.com/v1/forecast", {
         latitude,
         longitude,
-        current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+        current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
         daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         timezone: "auto",
         forecast_days: dayCount,
@@ -83,7 +83,7 @@
     const { current, daily } = data ?? {};
     const dailyFields = ["time", "weather_code", "temperature_2m_max", "temperature_2m_min",
       "precipitation_probability_max"];
-    if (!current || !daily
+    if (!current || ![0, 1].includes(current.is_day) || !daily
         || !dailyFields.every((field) => Array.isArray(daily[field]) && daily[field].length === dayCount)) {
       throw new Error("Incomplete forecast response");
     }
@@ -94,6 +94,7 @@
         humidity: current.relative_humidity_2m,
         wind: current.wind_speed_10m,
         code: current.weather_code,
+        isNight: current.is_day === 0,
       },
       days: daily.time.map((date, index) => {
         // Interpret the city’s calendar date without shifting it into the visitor’s timezone.
@@ -273,7 +274,7 @@
         const { current, days } = weather;
         const condition = conditionFor(current.code);
         setLocationText(cityName, [city.name, city.country]);
-        icon.textContent = condition.icon;
+        icon.textContent = current.isNight && current.code === 0 ? "🌙" : condition.icon;
         description.textContent = condition.text;
         temperature.textContent = numericText(current.temperature, "°C");
         details.replaceChildren(
@@ -282,6 +283,7 @@
           metric("سرعت باد", numericText(current.wind, "کیلومتر بر ساعت")),
         );
         forecastList.replaceChildren(...days.map(forecastCard));
+        currentCard.classList.toggle("is-night", current.isNight);
         currentCard.hidden = false;
         forecast.hidden = false;
       },
