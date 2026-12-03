@@ -214,6 +214,14 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
   font-size: 0.875rem;
 }
 
+.weather-source[data-kind="warning"] {
+  padding: 0.4rem 0.65rem;
+  border-inline-start: 3px solid #ab6829;
+  border-radius: 0.3rem;
+  background: #fff0cf;
+  color: #67380f;
+}
+
 /* Keep all seven daily cards in one row with uniform styles and day emphasis. */
 .forecast { margin-block-start: 1.5rem; }
 

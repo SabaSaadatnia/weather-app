@@ -164,11 +164,16 @@
       const cached = readForecastCache(store, key, now());
       if (cached && cached.age < cacheLifetime) return { ...cached, source: "cache" };
 
-      const data = await client.forecast(city);
-      const receivedAt = now();
-      const weather = toWeather(data);
-      store.write(key, { receivedAt, data });
-      return { weather, source: "live" };
+      try {
+        const data = await client.forecast(city);
+        const receivedAt = now();
+        const weather = toWeather(data);
+        store.write(key, { receivedAt, data });
+        return { weather, source: "live" };
+      } catch (error) {
+        if (cached) return { ...cached, source: "stale" };
+        throw error;
+      }
     };
   }
 
@@ -289,8 +294,9 @@
       },
 
       // Keep cache information attached to the forecast it describes.
-      showSource(text) {
+      showSource(text, kind = "info") {
         weatherSource.textContent = text;
+        weatherSource.dataset.kind = kind;
       },
 
       // Prevent repeated activation while an API call is pending.
@@ -361,7 +367,7 @@
       view.setBusy(value);
     }
 
-    // Explain the age of saved data.
+    // Explain the age of saved data and call out a failed live refresh.
     function reportSource({ source, age }) {
       view.message("");
       if (source === "live") {
@@ -369,7 +375,11 @@
         return;
       }
       const minutes = number.format(Math.floor(age / minute));
-      view.showSource(`داده از حافظهٔ موقت آمده و ${minutes} دقیقه پیش دریافت شده است.`);
+      if (source === "stale") {
+        view.showSource(`دادهٔ قدیمی (${minutes} دقیقه پیش). دریافت وضعیت تازهٔ هوا انجام نشد.`, "warning");
+      } else {
+        view.showSource(`داده از حافظهٔ موقت آمده و ${minutes} دقیقه پیش دریافت شده است.`);
+      }
     }
 
     // Load a forecast within an interaction that already holds the busy state.
