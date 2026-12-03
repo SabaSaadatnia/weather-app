@@ -4,6 +4,7 @@
   const dayCount = 7;
   const cacheLifetime = 30 * 60 * 1000;
   const minute = 60 * 1000;
+  const unitKey = "weather.unit.v1";
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat("fa-IR", { style: "percent" });
@@ -143,6 +144,21 @@
   // Use exact geocoded coordinates to share forecasts between spellings.
   function cityKey({ latitude, longitude }) {
     return `${latitude},${longitude}`;
+  }
+
+  // Store display preferences independently from forecast freshness.
+  function makePreferences(store) {
+    return {
+      // Use Celsius until the user saves a Fahrenheit preference.
+      readUnit() {
+        return store.read(unitKey) === "fahrenheit" ? "fahrenheit" : "celsius";
+      },
+
+      // Persist the display unit without changing any weather data.
+      saveUnit(unit) {
+        store.write(unitKey, unit);
+      },
+    };
   }
 
   // Validate persisted cache content before it can reach the view.
@@ -299,7 +315,7 @@
         unitButton.addEventListener("click", change);
       },
 
-      // Show the active unit through the native toggle state and CSS.
+      // Show the saved unit through the native toggle state and CSS.
       setUnit(unit) {
         unitButton.setAttribute("aria-pressed", String(unit === "fahrenheit"));
       },
@@ -375,10 +391,10 @@
   }
 
   // Coordinate the two requests while keeping their data and DOM behind narrow interfaces.
-  function startWeatherApp(view, searchCities, lookupForecast) {
+  function startWeatherApp(view, searchCities, lookupForecast, preferences) {
     let busy = false;
     let displayed = null;
-    let unit = "celsius";
+    let unit = preferences.readUnit();
 
     // Keep form and city interactions locked for the whole search or selection.
     function setBusy(value) {
@@ -395,6 +411,7 @@
     // Repaint the visible data when the user changes units, with no requests.
     function changeUnit() {
       unit = unit === "celsius" ? "fahrenheit" : "celsius";
+      preferences.saveUnit(unit);
       view.setUnit(unit);
       if (displayed) view.showWeather(displayed.city, displayed.weather, unit);
     }
@@ -480,5 +497,5 @@
     view.setUnit(unit);
   }
 
-  startWeatherApp(makeView(document), api.search, makeForecastLookup(api, storage, Date.now));
+  startWeatherApp(makeView(document), api.search, makeForecastLookup(api, storage, Date.now), makePreferences(storage));
 })();
