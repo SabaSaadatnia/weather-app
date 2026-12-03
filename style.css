@@ -32,8 +32,15 @@ body {
   margin-inline: auto;
 }
 
-/* Set the heading spacing and hierarchy. */
-.page-header { padding-block: 1.3rem; }
+/* Reserve distinct columns for the title and decorative masthead artwork. */
+.page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(0.55rem, 3vw, 2.5rem);
+  min-block-size: clamp(8rem, 18vw, 13.5rem);
+  padding-block: 1.3rem;
+}
 
 .page-title h1 {
   font-size: clamp(1.75rem, 5vw, 3.8rem);
@@ -45,6 +52,12 @@ body {
   margin-block-start: 0.45rem;
   color: var(--muted-ink);
   font-size: clamp(0.875rem, 2vw, 1.125rem);
+}
+
+.masthead-art {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
 }
 
 /* Shared control geometry, interaction states and keyboard outline. */
@@ -296,6 +309,7 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 
 /* Stack the daily cards below 600 px while keeping the details compact. */
 @media (width < 600px) {
+  .page-header { grid-template-columns: minmax(0, 1fr) minmax(0, 0.68fr); }
   .forecast-list { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
 
   .forecast-list > li {
