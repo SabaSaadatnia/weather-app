@@ -1,7 +1,7 @@
 /* Define the paper, ink and accent palette. */
 
 :root {
-  font-family: Tahoma, Arial, sans-serif;
+  font-family: Vazirmatn, Tahoma, Arial, sans-serif;
   line-height: 1.55;
   --ink: #352138;
   --muted-ink: #5e4156;
