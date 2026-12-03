@@ -5,6 +5,7 @@
   const cacheLifetime = 30 * 60 * 1000;
   const minute = 60 * 1000;
   const recentLimit = 5;
+  const recentKey = "weather.recent.v1";
   const unitKey = "weather.unit.v1";
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -160,10 +161,19 @@
         store.write(unitKey, unit);
       },
 
+      // Recover valid city records from the bounded recent list.
+      readRecent() {
+        const saved = store.read(recentKey);
+        if (!Array.isArray(saved)) return [];
+        return saved.slice(0, recentLimit).map((city) => toCity({ ...city, admin1: city?.region })).filter(Boolean);
+      },
+
       // Keep one entry per location with the latest viewed city at the front.
       remember(cities, city) {
         const others = cities.filter((previous) => cityKey(previous) !== cityKey(city));
-        return [city, ...others].slice(0, recentLimit);
+        const updated = [city, ...others].slice(0, recentLimit);
+        store.write(recentKey, updated);
+        return updated;
       },
     };
   }
@@ -415,7 +425,7 @@
     let busy = false;
     let displayed = null;
     let unit = preferences.readUnit();
-    let recentCities = [];
+    let recentCities = preferences.readRecent();
 
     // Keep form and city interactions locked for the whole search or selection.
     function setBusy(value) {
