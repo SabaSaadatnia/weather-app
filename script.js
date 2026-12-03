@@ -2,6 +2,8 @@
 
 (() => {
   const dayCount = 7;
+  const cacheLifetime = 30 * 60 * 1000;
+  const minute = 60 * 1000;
   const missingValue = "—";
   const number = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat("fa-IR", { style: "percent" });
@@ -35,7 +37,7 @@
     return await response.json();
   }
 
-  // Keep the view independent of upstream field names.
+  // Keep the shared view and cache independent of upstream field names.
   function toCity(result) {
     const { name, admin1, country, latitude, longitude } = result ?? {};
     if (typeof name !== "string" || !name.trim()) return null;
@@ -117,9 +119,57 @@
     };
   }
 
-  // Normalize the live forecast before handing it to the controller.
-  async function lookupForecast(city) {
-    return toWeather(await api.forecast(city));
+  // Persist JSON opportunistically so denied or full browser storage cannot prevent lookup.
+  const storage = {
+    // Treat unreadable or malformed saved JSON as absent.
+    read(key) {
+      try {
+        return JSON.parse(window.localStorage.getItem(key));
+      } catch {
+        return null;
+      }
+    },
+
+    // Leave working in-memory data available even when a write fails.
+    write(key, value) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Storage can be disabled or exceed quota.
+      }
+    },
+  };
+
+  // Use exact geocoded coordinates to share forecasts between spellings.
+  function cityKey({ latitude, longitude }) {
+    return `${latitude},${longitude}`;
+  }
+
+  // Validate persisted cache content before it can reach the view.
+  function readForecastCache(store, key, now) {
+    const entry = store.read(key);
+    if (!Number.isFinite(entry?.receivedAt) || entry.receivedAt > now) return null;
+    try {
+      return { weather: toWeather(entry.data), age: now - entry.receivedAt };
+    } catch {
+      return null;
+    }
+  }
+
+  // Compose the forecast transport, cache and clock behind one lookup.
+  function makeForecastLookup(client, store, now) {
+    return async (city) => {
+      // A fresh cache hit skips only the forecast request.
+      const key = `weather.forecast.v1:${cityKey(city)}`;
+      const cached = readForecastCache(store, key, now());
+      if (cached && cached.age < cacheLifetime) return { ...cached, source: "cache" };
+
+      const data = await client.forecast(city);
+      const receivedAt = now();
+      const weather = toWeather(data);
+      store.write(key, { receivedAt, data });
+      return { weather, source: "live" };
+    };
   }
 
   // Format metric values independently from DOM rendering.
@@ -218,6 +268,7 @@
     const description = page.querySelector("#current-description");
     const temperature = page.querySelector("#current-temperature");
     const details = page.querySelector("#current-details");
+    const weatherSource = page.querySelector("#weather-source");
     const forecast = page.querySelector("#forecast");
     const forecastList = page.querySelector("#forecast-list");
 
@@ -235,6 +286,11 @@
       message(text, kind = "info") {
         status.textContent = text;
         status.dataset.kind = kind;
+      },
+
+      // Keep cache information attached to the forecast it describes.
+      showSource(text) {
+        weatherSource.textContent = text;
       },
 
       // Prevent repeated activation while an API call is pending.
@@ -305,6 +361,17 @@
       view.setBusy(value);
     }
 
+    // Explain the age of saved data.
+    function reportSource({ source, age }) {
+      view.message("");
+      if (source === "live") {
+        view.showSource("");
+        return;
+      }
+      const minutes = number.format(Math.floor(age / minute));
+      view.showSource(`داده از حافظهٔ موقت آمده و ${minutes} دقیقه پیش دریافت شده است.`);
+    }
+
     // Load a forecast within an interaction that already holds the busy state.
     async function showCity(city) {
       view.message("در حال دریافت وضعیت هوا…");
@@ -315,8 +382,8 @@
         view.message("دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید.", "error");
         return false;
       }
-      view.showWeather(city, result);
-      view.message("");
+      view.showWeather(city, result.weather);
+      reportSource(result);
       return true;
     }
 
@@ -368,5 +435,5 @@
     view.onSearch(search);
   }
 
-  startWeatherApp(makeView(document), api.search, lookupForecast);
+  startWeatherApp(makeView(document), api.search, makeForecastLookup(api, storage, Date.now));
 })();

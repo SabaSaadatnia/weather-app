@@ -208,6 +208,12 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 .current-details dt { font-size: 0.875rem; }
 .current-details dd { font-size: clamp(0.875rem, 2vw, 1.125rem); font-weight: 750; }
 
+/* Keep cache provenance on the card so form feedback cannot overwrite it. */
+.weather-source:not(:empty) {
+  margin-block-start: 0.75rem;
+  font-size: 0.875rem;
+}
+
 /* Keep all seven daily cards in one row with uniform styles and day emphasis. */
 .forecast { margin-block-start: 1.5rem; }
 
