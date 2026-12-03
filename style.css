@@ -79,7 +79,7 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 
 #city-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.45rem 0.4rem;
 }
@@ -120,16 +120,31 @@ a { color: var(--accent); text-underline-offset: 0.22em; }
 .city-matches h2 { margin-block-end: 0.4rem; font-size: 1.05rem; }
 .city-matches ul { display: grid; gap: 0.4rem; }
 
-/* Use quiet colors for secondary actions. */
-.city-matches button {
+/* Use quiet colors for secondary actions and a strong fill for the active unit. */
+.unit-button, .city-matches button {
   border-color: #c4a1a7;
   background: #faf0ed;
   color: var(--ink);
 }
 
+.unit-button:hover:not(:disabled),
 .city-matches button:hover:not(:disabled) { background: #f0dcd9; }
 
 .city-matches button { inline-size: 100%; text-align: start; overflow-wrap: anywhere; }
+
+.unit-button {
+  display: flex;
+  grid-area: 1 / 2;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.18rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.unit-options { display: flex; gap: 0.15rem; }
+.unit-options span { padding-inline: 0.36rem; border-radius: 0.25rem; }
+.unit-button[aria-pressed="false"] .unit-options span:first-child,
+.unit-button[aria-pressed="true"] .unit-options span:last-child { background: var(--accent); color: #fff; }
 
 /* Give the current card a warm sunlit palette or a dark celestial palette. */
 .current-card {

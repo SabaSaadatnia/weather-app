@@ -182,6 +182,12 @@
     return Number.isFinite(value) ? `${number.format(value)} ${suffix}` : missingValue;
   }
 
+  // Convert Celsius only for display so switching units preserves source precision.
+  function temperatureText(celsius, unit) {
+    if (!Number.isFinite(celsius)) return missingValue;
+    return unit === "fahrenheit" ? numericText(celsius * 9 / 5 + 32, "°F") : numericText(celsius, "°C");
+  }
+
   // Keep percentage punctuation and digits in the Persian locale.
   function percentText(value) {
     return Number.isFinite(value) ? percent.format(value / 100) : missingValue;
@@ -221,7 +227,7 @@
   }
 
   // Build one dated daily card from the normalized forecast record.
-  function forecastCard(day) {
+  function forecastCard(day, unit) {
     const card = element("li");
     const heading = element("h3");
     const date = element("time", day.label);
@@ -236,8 +242,8 @@
 
     const details = element("dl");
     details.append(
-      metric("بیشینه", numericText(day.high, "°C"), "ltr"),
-      metric("کمینه", numericText(day.low, "°C"), "ltr"),
+      metric("بیشینه", temperatureText(day.high, unit), "ltr"),
+      metric("کمینه", temperatureText(day.low, unit), "ltr"),
       metric("بارش", percentText(day.precipitation)),
     );
     card.append(heading, conditionLabel, details);
@@ -264,6 +270,7 @@
     const form = page.querySelector("#city-form");
     const input = page.querySelector("#city-input");
     const searchButton = page.querySelector("#search-button");
+    const unitButton = page.querySelector("#unit-button");
     const status = page.querySelector("#status");
     const matches = page.querySelector("#matches");
     const matchesList = page.querySelector("#matches-list");
@@ -285,6 +292,16 @@
           event.preventDefault();
           void search(input.value.trim());
         });
+      },
+
+      // Relay the unit button's native click or keyboard activation.
+      onUnitChange(change) {
+        unitButton.addEventListener("click", change);
+      },
+
+      // Show the active unit through the native toggle state and CSS.
+      setUnit(unit) {
+        unitButton.setAttribute("aria-pressed", String(unit === "fahrenheit"));
       },
 
       // Place request and validation feedback in the live page region.
@@ -332,19 +349,19 @@
       },
 
       // Render a city and its complete forecast using the shared condition mapping.
-      showWeather(city, weather) {
+      showWeather(city, weather, unit) {
         const { current, days } = weather;
         const condition = conditionFor(current.code);
         setLocationText(cityName, [city.name, city.country]);
         icon.textContent = current.isNight && current.code === 0 ? "🌙" : condition.icon;
         description.textContent = condition.text;
-        temperature.textContent = numericText(current.temperature, "°C");
+        temperature.textContent = temperatureText(current.temperature, unit);
         details.replaceChildren(
-          metric("دمای احساسی", numericText(current.feelsLike, "°C"), "ltr"),
+          metric("دمای احساسی", temperatureText(current.feelsLike, unit), "ltr"),
           metric("رطوبت", percentText(current.humidity)),
           metric("سرعت باد", numericText(current.wind, "کیلومتر بر ساعت")),
         );
-        forecastList.replaceChildren(...days.map(forecastCard));
+        forecastList.replaceChildren(...days.map((day) => forecastCard(day, unit)));
         currentCard.classList.toggle("is-night", current.isNight);
         currentCard.hidden = false;
         forecast.hidden = false;
@@ -360,11 +377,26 @@
   // Coordinate the two requests while keeping their data and DOM behind narrow interfaces.
   function startWeatherApp(view, searchCities, lookupForecast) {
     let busy = false;
+    let displayed = null;
+    let unit = "celsius";
 
     // Keep form and city interactions locked for the whole search or selection.
     function setBusy(value) {
       busy = value;
       view.setBusy(value);
+    }
+
+    // Clear the displayed city before starting a different lookup.
+    function clearWeather() {
+      displayed = null;
+      view.hideWeather();
+    }
+
+    // Repaint the visible data when the user changes units, with no requests.
+    function changeUnit() {
+      unit = unit === "celsius" ? "fahrenheit" : "celsius";
+      view.setUnit(unit);
+      if (displayed) view.showWeather(displayed.city, displayed.weather, unit);
     }
 
     // Explain the age of saved data and call out a failed live refresh.
@@ -392,7 +424,8 @@
         view.message("دریافت وضعیت هوا انجام نشد. دوباره تلاش کنید.", "error");
         return false;
       }
-      view.showWeather(city, result.weather);
+      displayed = { city, weather: result.weather };
+      view.showWeather(city, result.weather, unit);
       reportSource(result);
       return true;
     }
@@ -401,7 +434,7 @@
     async function selectCity(city) {
       if (busy) return;
       setBusy(true);
-      view.hideWeather();
+      clearWeather();
       try {
         if (await showCity(city)) {
           view.showMatches([]);
@@ -423,7 +456,7 @@
       }
 
       setBusy(true);
-      view.hideWeather();
+      clearWeather();
       view.message("در حال جست‌وجوی شهر…");
       try {
         const cities = await searchCities(name);
@@ -443,6 +476,8 @@
     }
 
     view.onSearch(search);
+    view.onUnitChange(changeUnit);
+    view.setUnit(unit);
   }
 
   startWeatherApp(makeView(document), api.search, makeForecastLookup(api, storage, Date.now));
